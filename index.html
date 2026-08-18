@@ -31,22 +31,33 @@
     --accent-line: rgba(45,63,191,0.45);
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; height: 100%; }
   body {
     background: var(--bg);
     color: var(--text);
     font-family: var(--font);
     -webkit-font-smoothing: antialiased;
-    padding: 14px;
+    padding: clamp(10px, 1.5vmin, 20px);
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
   }
-  .wrap { max-width: 1100px; margin: 0 auto; }
+  /* fill the whole widget instead of centering in a fixed 1100px column */
+  .wrap {
+    width: 100%;
+    margin: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
 
   header {
     display: flex; align-items: center; gap: 14px;
-    margin-bottom: 12px; flex-wrap: wrap;
+    margin-bottom: 10px; flex-wrap: wrap;
   }
-  .day { font-size: 15px; font-weight: 600; }
-  .clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .day { font-size: clamp(15px, 1.8vw, 24px); font-weight: 600; }
+  .clock { font-size: clamp(13px, 1.3vw, 18px); color: var(--muted); font-variant-numeric: tabular-nums; }
   .pill {
     margin-left: auto;
     background: var(--accent-soft);
@@ -54,7 +65,7 @@
     color: var(--text);
     border-radius: 99px;
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: clamp(13px, 1.4vw, 20px);
     font-weight: 600;
   }
   .pill b { color: var(--accent); }
@@ -66,7 +77,8 @@
     position: relative;
     display: flex;
     align-items: stretch;
-    height: 96px;
+    flex: 1;                      /* grow to fill the widget height */
+    min-height: 90px;
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 12px;
@@ -77,16 +89,16 @@
     border-right: 1px solid var(--line);
     padding: 10px 8px;
     min-width: 0;                 /* allow flex shrink */
-    display: flex; flex-direction: column; justify-content: space-between;
+    display: flex; flex-direction: column; justify-content: center; gap: 4px;
     overflow: hidden;
   }
   .cell:last-child { border-right: none; }
   .cell.break { background: var(--row-break); }
   .cell .cname {
-    font-size: 13px; font-weight: 600; line-height: 1.2;
+    font-size: clamp(13px, 1.6vw, 26px); font-weight: 600; line-height: 1.2;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .cell .ctime { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cell .ctime { font-size: clamp(11px, 1.15vw, 18px); color: var(--muted); font-variant-numeric: tabular-nums; }
   .cell.past { opacity: 0.4; }
   .cell.current { background: var(--accent-soft); }
   .cell .fill {
