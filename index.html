@@ -16,6 +16,8 @@
     --accent: #6a93ff;
     --accent-soft: rgba(106,147,255,0.24);
     --accent-line: rgba(106,147,255,0.65);
+    --cur-bg: rgba(106,147,255,0.28);
+    --cur-fill: rgba(106,147,255,0.5);
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   html[data-theme="light"] {
@@ -29,6 +31,8 @@
     --accent: #2d3fbf;
     --accent-soft: rgba(45,63,191,0.14);
     --accent-line: rgba(45,63,191,0.55);
+    --cur-bg: rgba(45,63,191,0.22);
+    --cur-fill: rgba(45,63,191,0.44);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -80,24 +84,14 @@
   }
   .cell .ctime { font-size: clamp(13px, 1.6vw, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
   .cell.past { opacity: 0.6; }
-  .cell.current { background: var(--accent-soft); }
-  .cell.current .cname { color: var(--accent); }
+  /* current period: highlighted square with a left-to-right "elapsed" fill */
+  .cell.current { background: var(--cur-bg); }
+  .cell.current .cname, .cell.current .ctime { color: var(--text); }
+  .cell .cname, .cell .ctime { position: relative; z-index: 1; }
   .cell .fill {
-    position: absolute; left: 0; bottom: 0; height: 4px;
-    background: var(--accent); border-radius: 0 2px 0 0;
-  }
-
-  /* the sweeping "now" marker */
-  .nowline {
-    position: absolute; top: 0; bottom: 0; width: 2px;
-    background: var(--accent);
-    box-shadow: 0 0 8px var(--accent-line);
-    z-index: 3; pointer-events: none;
-  }
-  .nowline .dot {
-    position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
-    width: 10px; height: 10px; border-radius: 99px; background: var(--accent);
-    box-shadow: 0 0 0 3px var(--bg);
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: var(--cur-fill);
+    z-index: 0;
   }
 
 </style>
@@ -148,9 +142,6 @@ function render() {
   var isSchoolDay = dow >= 1 && dow <= 5;
 
   var periods = SCHEDULES[scheduleType];
-  var winStart = toMin(periods[0].start);
-  var winEnd   = toMin(periods[periods.length-1].end);
-  var winSpan  = winEnd - winStart;
 
   var curIdx = -1;
   for (var i=0; i<periods.length; i++) {
@@ -181,16 +172,6 @@ function render() {
       '<div class="cname">' + p.name + '</div>' +
       '<div class="ctime">' + p.start + '–' + p.end + '</div>' + fill;
     tl.appendChild(cell);
-  }
-
-  /* sweeping now-line, positioned across the whole window */
-  if (isSchoolDay && nowMin >= winStart && nowMin <= winEnd) {
-    var left = ((nowMin - winStart) / winSpan) * 100;
-    var line = document.createElement("div");
-    line.className = "nowline";
-    line.style.left = left + "%";
-    line.innerHTML = '<div class="dot"></div>';
-    tl.appendChild(line);
   }
 }
 
