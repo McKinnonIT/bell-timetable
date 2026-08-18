@@ -19,16 +19,16 @@
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   html[data-theme="light"] {
-    --bg: #f4f6fa;
+    --bg: #eef1f6;
     --card: #ffffff;
-    --row: #f0f3f8;
-    --row-break: #f6f1ea;
-    --text: #1b2230;
-    --muted: #6b7280;
-    --line: #e2e6ee;
+    --row: #ffffff;
+    --row-break: #eef0f4;
+    --text: #141a24;
+    --muted: #4d5563;
+    --line: #d5dae3;
     --accent: #2d3fbf;
-    --accent-soft: rgba(45,63,191,0.10);
-    --accent-line: rgba(45,63,191,0.45);
+    --accent-soft: rgba(45,63,191,0.14);
+    --accent-line: rgba(45,63,191,0.55);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -51,26 +51,6 @@
     flex-direction: column;
     min-height: 0;
   }
-
-  header {
-    display: flex; align-items: center; gap: 14px;
-    margin-bottom: 10px; flex-wrap: wrap;
-  }
-  .day { font-size: clamp(15px, 1.8vw, 24px); font-weight: 600; }
-  .clock { font-size: clamp(13px, 1.3vw, 18px); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .pill {
-    margin-left: auto;
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-line);
-    color: var(--text);
-    border-radius: 99px;
-    padding: 6px 14px;
-    font-size: clamp(13px, 1.4vw, 20px);
-    font-weight: 600;
-  }
-  .pill b { color: var(--accent); }
-  .pill.off { background: var(--card); border-color: var(--line); color: var(--muted); }
-  .pill.off b { color: var(--text); }
 
   /* ---- horizontal timeline band ---- */
   .timeline {
@@ -95,12 +75,13 @@
   .cell:last-child { border-right: none; }
   .cell.break { background: var(--row-break); }
   .cell .cname {
-    font-size: clamp(13px, 1.6vw, 26px); font-weight: 600; line-height: 1.2;
+    font-size: clamp(18px, 2.9vw, 54px); font-weight: 700; line-height: 1.15;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .cell .ctime { font-size: clamp(11px, 1.15vw, 18px); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .cell.past { opacity: 0.55; }
+  .cell .ctime { font-size: clamp(13px, 1.6vw, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cell.past { opacity: 0.6; }
   .cell.current { background: var(--accent-soft); }
+  .cell.current .cname { color: var(--accent); }
   .cell .fill {
     position: absolute; left: 0; bottom: 0; height: 4px;
     background: var(--accent); border-radius: 0 2px 0 0;
@@ -119,18 +100,11 @@
     box-shadow: 0 0 0 3px var(--bg);
   }
 
-  .foot { text-align: center; color: var(--muted); font-size: 11px; margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="day" id="day">—</div>
-    <div class="clock" id="clock">--:--</div>
-    <div class="pill" id="pill">—</div>
-  </header>
   <div class="timeline" id="timeline"></div>
-  <div class="foot" id="foot"></div>
 </div>
 
 <script>
@@ -162,22 +136,16 @@ var BREAKS = { "Recess": 1, "Lunch": 1 };
 var params = new URLSearchParams(location.search);
 var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
 if (!SCHEDULES[scheduleType]) scheduleType = "STANDARD";
-var theme = (params.get("theme") || "dark").toLowerCase();
-document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+var theme = (params.get("theme") || "light").toLowerCase();
+document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
 
-var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 function toMin(h){ var p=h.split(":"); return parseInt(p[0],10)*60+parseInt(p[1],10); }
-function fmt(m){ var h=Math.floor(m/60), mm=m%60; return (h<10?"0":"")+h+":"+(mm<10?"0":"")+mm; }
 
 function render() {
   var now = new Date();
   var dow = now.getDay();
   var nowMin = now.getHours()*60 + now.getMinutes();
   var isSchoolDay = dow >= 1 && dow <= 5;
-
-  document.getElementById("day").textContent = DAYS[dow];
-  document.getElementById("clock").textContent =
-    fmt(nowMin) + ":" + (now.getSeconds()<10?"0":"") + now.getSeconds();
 
   var periods = SCHEDULES[scheduleType];
   var winStart = toMin(periods[0].start);
@@ -187,20 +155,6 @@ function render() {
   var curIdx = -1;
   for (var i=0; i<periods.length; i++) {
     if (nowMin >= toMin(periods[i].start) && nowMin < toMin(periods[i].end)) { curIdx = i; break; }
-  }
-
-  /* status pill */
-  var pill = document.getElementById("pill");
-  if (!isSchoolDay) {
-    pill.className = "pill off"; pill.innerHTML = "Weekend — no classes";
-  } else if (curIdx === -1) {
-    pill.className = "pill off";
-    pill.innerHTML = (nowMin < winStart) ? "Before school" : "School day finished";
-  } else {
-    var c = periods[curIdx];
-    var remain = toMin(c.end) - nowMin;
-    pill.className = "pill";
-    pill.innerHTML = "Now: <b>" + c.name + "</b> · " + remain + " min left · ends " + c.end;
   }
 
   /* timeline cells */
@@ -238,10 +192,6 @@ function render() {
     line.innerHTML = '<div class="dot"></div>';
     tl.appendChild(line);
   }
-
-  document.getElementById("foot").textContent =
-    "Schedule: " + scheduleType + (scheduleType==="EARLY_FINISH" ? " (2:30 finish)" : "")
-    + " · cell width = period length";
 }
 
 render();
