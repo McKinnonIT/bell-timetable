@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Bell Timetable — Horizontal</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #171a21;
+    --row: #1c2029;
+    --row-break: #201d17;
+    --text: #e6e8ec;
+    --muted: #8b909a;
+    --line: #2a2f3a;
+    --accent: #4f7cff;
+    --accent-soft: rgba(79,124,255,0.16);
+    --accent-line: rgba(79,124,255,0.55);
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  html[data-theme="light"] {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --row: #f0f3f8;
+    --row-break: #f6f1ea;
+    --text: #1b2230;
+    --muted: #6b7280;
+    --line: #e2e6ee;
+    --accent: #2d3fbf;
+    --accent-soft: rgba(45,63,191,0.10);
+    --accent-line: rgba(45,63,191,0.45);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    padding: 14px;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .day { font-size: 15px; font-weight: 600; }
+  .clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pill {
+    margin-left: auto;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-line);
+    color: var(--text);
+    border-radius: 99px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .pill b { color: var(--accent); }
+  .pill.off { background: var(--card); border-color: var(--line); color: var(--muted); }
+  .pill.off b { color: var(--text); }
+
+  /* ---- horizontal timeline band ---- */
+  .timeline {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    height: 96px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .cell {
+    position: relative;
+    border-right: 1px solid var(--line);
+    padding: 10px 8px;
+    min-width: 0;                 /* allow flex shrink */
+    display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden;
+  }
+  .cell:last-child { border-right: none; }
+  .cell.break { background: var(--row-break); }
+  .cell .cname {
+    font-size: 13px; font-weight: 600; line-height: 1.2;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .cell .ctime { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cell.past { opacity: 0.4; }
+  .cell.current { background: var(--accent-soft); }
+  .cell .fill {
+    position: absolute; left: 0; bottom: 0; height: 4px;
+    background: var(--accent); border-radius: 0 2px 0 0;
+  }
+
+  /* the sweeping "now" marker */
+  .nowline {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-line);
+    z-index: 3; pointer-events: none;
+  }
+  .nowline .dot {
+    position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+    width: 10px; height: 10px; border-radius: 99px; background: var(--accent);
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+
+  .foot { text-align: center; color: var(--muted); font-size: 11px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="day" id="day">—</div>
+    <div class="clock" id="clock">--:--</div>
+    <div class="pill" id="pill">—</div>
+  </header>
+  <div class="timeline" id="timeline"></div>
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+/* Schedules kept identical to the Zabbix "School Bell Times" template. */
+var SCHEDULES = {
+  STANDARD: [
+    { name: "Period 1", start: "08:50", end: "09:40" },
+    { name: "Period 2", start: "09:40", end: "10:30" },
+    { name: "Recess",   start: "10:30", end: "10:55" },
+    { name: "Period 3", start: "10:55", end: "11:45" },
+    { name: "Period 4", start: "11:45", end: "12:35" },
+    { name: "Lunch",    start: "12:35", end: "13:25" },
+    { name: "Period 5", start: "13:25", end: "14:15" },
+    { name: "Period 6", start: "14:15", end: "15:05" }
+  ],
+  EARLY_FINISH: [
+    { name: "Period 1", start: "08:50", end: "09:35" },
+    { name: "Period 2", start: "09:35", end: "10:20" },
+    { name: "Recess",   start: "10:20", end: "10:45" },
+    { name: "Period 3", start: "10:45", end: "11:30" },
+    { name: "Period 4", start: "11:30", end: "12:15" },
+    { name: "Lunch",    start: "12:15", end: "13:05" },
+    { name: "Period 5", start: "13:05", end: "13:48" },
+    { name: "Period 6", start: "13:48", end: "14:30" }
+  ]
+};
+var BREAKS = { "Recess": 1, "Lunch": 1 };
+
+var params = new URLSearchParams(location.search);
+var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
+if (!SCHEDULES[scheduleType]) scheduleType = "STANDARD";
+var theme = (params.get("theme") || "dark").toLowerCase();
+document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+
+var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+function toMin(h){ var p=h.split(":"); return parseInt(p[0],10)*60+parseInt(p[1],10); }
+function fmt(m){ var h=Math.floor(m/60), mm=m%60; return (h<10?"0":"")+h+":"+(mm<10?"0":"")+mm; }
+
+function render() {
+  var now = new Date();
+  var dow = now.getDay();
+  var nowMin = now.getHours()*60 + now.getMinutes();
+  var isSchoolDay = dow >= 1 && dow <= 5;
+
+  document.getElementById("day").textContent = DAYS[dow];
+  document.getElementById("clock").textContent =
+    fmt(nowMin) + ":" + (now.getSeconds()<10?"0":"") + now.getSeconds();
+
+  var periods = SCHEDULES[scheduleType];
+  var winStart = toMin(periods[0].start);
+  var winEnd   = toMin(periods[periods.length-1].end);
+  var winSpan  = winEnd - winStart;
+
+  var curIdx = -1;
+  for (var i=0; i<periods.length; i++) {
+    if (nowMin >= toMin(periods[i].start) && nowMin < toMin(periods[i].end)) { curIdx = i; break; }
+  }
+
+  /* status pill */
+  var pill = document.getElementById("pill");
+  if (!isSchoolDay) {
+    pill.className = "pill off"; pill.innerHTML = "Weekend — no classes";
+  } else if (curIdx === -1) {
+    pill.className = "pill off";
+    pill.innerHTML = (nowMin < winStart) ? "Before school" : "School day finished";
+  } else {
+    var c = periods[curIdx];
+    var remain = toMin(c.end) - nowMin;
+    pill.className = "pill";
+    pill.innerHTML = "Now: <b>" + c.name + "</b> · " + remain + " min left · ends " + c.end;
+  }
+
+  /* timeline cells */
+  var tl = document.getElementById("timeline");
+  tl.innerHTML = "";
+  for (var k=0; k<periods.length; k++) {
+    var p = periods[k];
+    var s = toMin(p.start), e = toMin(p.end);
+    var isCur  = isSchoolDay && k === curIdx;
+    var isPast = isSchoolDay && nowMin >= e;
+
+    var cell = document.createElement("div");
+    cell.className = "cell" + (BREAKS[p.name] ? " break" : "")
+      + (isCur ? " current" : "") + (isPast ? " past" : "");
+    cell.style.flexGrow = (e - s);      /* width proportional to duration */
+    cell.style.flexBasis = "0";
+
+    var fill = "";
+    if (isCur) {
+      var pct = Math.round(((nowMin - s) / (e - s)) * 100);
+      fill = '<div class="fill" style="width:' + pct + '%"></div>';
+    }
+    cell.innerHTML =
+      '<div class="cname">' + p.name + '</div>' +
+      '<div class="ctime">' + p.start + '–' + p.end + '</div>' + fill;
+    tl.appendChild(cell);
+  }
+
+  /* sweeping now-line, positioned across the whole window */
+  if (isSchoolDay && nowMin >= winStart && nowMin <= winEnd) {
+    var left = ((nowMin - winStart) / winSpan) * 100;
+    var line = document.createElement("div");
+    line.className = "nowline";
+    line.style.left = left + "%";
+    line.innerHTML = '<div class="dot"></div>';
+    tl.appendChild(line);
+  }
+
+  document.getElementById("foot").textContent =
+    "Schedule: " + scheduleType + (scheduleType==="EARLY_FINISH" ? " (2:30 finish)" : "")
+    + " · cell width = period length";
+}
+
+render();
+setInterval(render, 15000);
+</script>
+</body>
+</html>
