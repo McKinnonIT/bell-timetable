@@ -3,107 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>School Bell Timetable — Horizontal</title>
+<title>School Bell — Now</title>
 <style>
   :root {
     --bg: #1b1f28;
     --card: #262b36;
-    --row: #2d333f;
-    --row-break: #34301f;
     --text: #f3f5f8;
     --muted: #b3bac6;
     --line: #3d4453;
-    --divider: #7a828f;
-    --accent: #6a93ff;
-    --accent-soft: rgba(106,147,255,0.24);
-    --accent-line: rgba(106,147,255,0.65);
     --stripe-a: rgba(106,147,255,0.55);
     --stripe-b: rgba(106,147,255,0.24);
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  html[data-theme="light"] {
+  :root[data-theme="light"] {
     --bg: #eef1f6;
     --card: #ffffff;
-    --row: #ffffff;
-    --row-break: #eef0f4;
     --text: #141a24;
     --muted: #4d5563;
     --line: #d5dae3;
-    --divider: #5b6472;
-    --accent: #2d3fbf;
-    --accent-soft: rgba(45,63,191,0.14);
-    --accent-line: rgba(45,63,191,0.55);
     --stripe-a: rgba(45,63,191,0.52);
     --stripe-b: rgba(45,63,191,0.26);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body {
-    background: var(--bg);
+    background: var(--card);
     color: var(--text);
     font-family: var(--font);
     -webkit-font-smoothing: antialiased;
-    padding: 0;
-    min-height: 100%;
     display: flex;
     flex-direction: column;
-  }
-  /* fill the whole widget instead of centering in a fixed 1100px column */
-  .wrap {
-    width: 100%;
-    margin: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
+    justify-content: center;
+    padding: clamp(16px, 4vmin, 40px);
   }
 
-  /* ---- horizontal timeline band ---- */
-  .timeline {
-    position: relative;
+  .head {
     display: flex;
-    align-items: stretch;
-    flex: 1;                      /* grow to fill the widget height */
-    min-height: 90px;
-    background: var(--card);
-    overflow: hidden;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: clamp(14px, 3vmin, 28px);
   }
-  .cell {
+  .period { font-size: clamp(30px, 7vw, 76px); font-weight: 700; line-height: 1; }
+  .remain { font-size: clamp(16px, 2.8vw, 36px); color: var(--muted); white-space: nowrap; }
+
+  .track {
     position: relative;
-    border-right: 3px solid var(--divider);
-    padding: 10px 8px;
-    min-width: 0;                 /* allow flex shrink */
-    display: flex; flex-direction: column; justify-content: center; gap: 4px;
+    height: clamp(14px, 2.6vmin, 28px);
+    border-radius: 999px;
     overflow: hidden;
+    background: var(--bg);
+    border: 0.5px solid var(--line);
   }
-  .cell:last-child { border-right: none; }
-  .cell.break { background: var(--row-break); }
-  .cell .cname {
-    font-size: clamp(18px, 2.9vw, 54px); font-weight: 700; line-height: 1.15;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .cell .ctime { font-size: clamp(13px, 1.6vw, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .cell.past .cname, .cell.past .ctime { color: var(--text); }
-  /* current period: only the elapsed portion fills, no base tint */
-  .cell.current .cname, .cell.current .ctime { color: var(--text); }
-  .cell .cname, .cell .ctime { position: relative; z-index: 1; }
-  /* progression fill: diagonal stripes running bottom-left to top-right */
-  .cell .fill {
-    position: absolute; left: 0; top: 0; bottom: 0;
+  .track.hidden { display: none; }
+  .fill {
+    position: absolute; top: 0; bottom: 0; left: 0;
     background: repeating-linear-gradient(
       45deg,
-      var(--stripe-a) 0, var(--stripe-a) 16px,
-      var(--stripe-b) 16px, var(--stripe-b) 32px
+      var(--stripe-a) 0, var(--stripe-a) 14px,
+      var(--stripe-b) 14px, var(--stripe-b) 28px
     );
-    z-index: 0;
   }
-
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="timeline" id="timeline"></div>
-</div>
+  <div class="head">
+    <div class="period" id="period">—</div>
+    <div class="remain" id="remain"></div>
+  </div>
+  <div class="track" id="track"><div class="fill" id="fill" style="width:0%"></div></div>
 
 <script>
 /* Schedules kept identical to the Zabbix "School Bell Times" template. */
@@ -129,7 +98,6 @@ var SCHEDULES = {
     { name: "Period 6", start: "13:48", end: "14:30" }
   ]
 };
-var BREAKS = { "Recess": 1, "Lunch": 1 };
 
 var params = new URLSearchParams(location.search);
 var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
@@ -139,6 +107,18 @@ document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : 
 
 function toMin(h){ var p=h.split(":"); return parseInt(p[0],10)*60+parseInt(p[1],10); }
 
+function setDisplay(period, remain, showTrack, pct) {
+  document.getElementById("period").textContent = period;
+  document.getElementById("remain").textContent = remain;
+  var track = document.getElementById("track");
+  if (showTrack) {
+    track.classList.remove("hidden");
+    document.getElementById("fill").style.width = pct + "%";
+  } else {
+    track.classList.add("hidden");
+  }
+}
+
 function render() {
   var now = new Date();
   var dow = now.getDay();
@@ -146,39 +126,32 @@ function render() {
   var isSchoolDay = dow >= 1 && dow <= 5;
 
   var periods = SCHEDULES[scheduleType];
+  var winStart = toMin(periods[0].start);
+
+  if (!isSchoolDay) {
+    setDisplay("Weekend", "No classes today", false);
+    return;
+  }
 
   var curIdx = -1;
   for (var i=0; i<periods.length; i++) {
     if (nowMin >= toMin(periods[i].start) && nowMin < toMin(periods[i].end)) { curIdx = i; break; }
   }
 
-  /* timeline cells */
-  var tl = document.getElementById("timeline");
-  tl.innerHTML = "";
-  for (var k=0; k<periods.length; k++) {
-    var p = periods[k];
-    var s = toMin(p.start), e = toMin(p.end);
-    var isCur  = isSchoolDay && k === curIdx;
-    var isPast = isSchoolDay && nowMin >= e;
-
-    var cell = document.createElement("div");
-    cell.className = "cell" + (BREAKS[p.name] ? " break" : "")
-      + (isCur ? " current" : "") + (isPast ? " past" : "");
-    cell.style.flexGrow = (e - s);      /* width proportional to duration */
-    cell.style.flexBasis = "0";
-
-    var fill = "";
-    if (isCur) {
-      var pct = Math.round(((nowMin - s) / (e - s)) * 100);
-      fill = '<div class="fill" style="width:' + pct + '%"></div>';
-    } else if (isPast) {
-      fill = '<div class="fill" style="width:100%"></div>';
+  if (curIdx === -1) {
+    if (nowMin < winStart) {
+      setDisplay("Before school", "Starts " + periods[0].start, false);
+    } else {
+      setDisplay("School day finished", "", false);
     }
-    cell.innerHTML =
-      '<div class="cname">' + p.name + '</div>' +
-      '<div class="ctime">' + p.start + '–' + p.end + '</div>' + fill;
-    tl.appendChild(cell);
+    return;
   }
+
+  var c = periods[curIdx];
+  var s = toMin(c.start), e = toMin(c.end);
+  var remaining = e - nowMin;
+  var pct = Math.round(((nowMin - s) / (e - s)) * 100);
+  setDisplay(c.name, remaining + " min remaining", true, pct);
 }
 
 render();
