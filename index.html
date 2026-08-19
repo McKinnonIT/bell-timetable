@@ -17,7 +17,8 @@
     --accent-soft: rgba(106,147,255,0.24);
     --accent-line: rgba(106,147,255,0.65);
     --cur-bg: rgba(106,147,255,0.28);
-    --cur-fill: rgba(106,147,255,0.5);
+    --stripe-a: rgba(106,147,255,0.55);
+    --stripe-b: rgba(106,147,255,0.24);
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   html[data-theme="light"] {
@@ -32,7 +33,8 @@
     --accent-soft: rgba(45,63,191,0.14);
     --accent-line: rgba(45,63,191,0.55);
     --cur-bg: rgba(45,63,191,0.22);
-    --cur-fill: rgba(45,63,191,0.44);
+    --stripe-a: rgba(45,63,191,0.52);
+    --stripe-b: rgba(45,63,191,0.26);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
@@ -81,14 +83,19 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .cell .ctime { font-size: clamp(13px, 1.6vw, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .cell.past { opacity: 0.6; }
+  .cell.past .cname, .cell.past .ctime { color: var(--text); }
   /* current period: highlighted square with a left-to-right "elapsed" fill */
   .cell.current { background: var(--cur-bg); }
   .cell.current .cname, .cell.current .ctime { color: var(--text); }
   .cell .cname, .cell .ctime { position: relative; z-index: 1; }
+  /* progression fill: diagonal stripes running bottom-left to top-right */
   .cell .fill {
     position: absolute; left: 0; top: 0; bottom: 0;
-    background: var(--cur-fill);
+    background: repeating-linear-gradient(
+      45deg,
+      var(--stripe-a) 0, var(--stripe-a) 16px,
+      var(--stripe-b) 16px, var(--stripe-b) 32px
+    );
     z-index: 0;
   }
 
@@ -165,6 +172,8 @@ function render() {
     if (isCur) {
       var pct = Math.round(((nowMin - s) / (e - s)) * 100);
       fill = '<div class="fill" style="width:' + pct + '%"></div>';
+    } else if (isPast) {
+      fill = '<div class="fill" style="width:100%"></div>';
     }
     cell.innerHTML =
       '<div class="cname">' + p.name + '</div>' +
