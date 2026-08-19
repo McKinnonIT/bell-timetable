@@ -6,13 +6,13 @@
 <title>School Bell — Now</title>
 <style>
   :root {
-    --bg: #1b1f28;
-    --card: #262b36;
+    --bg: #1c1c1c;
+    --card: #262626;
     --text: #f3f5f8;
-    --muted: #b3bac6;
-    --line: #3d4453;
-    --stripe-a: rgba(106,147,255,0.55);
-    --stripe-b: rgba(106,147,255,0.24);
+    --muted: #b6b6b6;
+    --line: #3a3a3a;
+    --stripe-a: rgba(106,147,255,0.6);
+    --stripe-b: rgba(106,147,255,0.26);
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   :root[data-theme="light"] {
@@ -102,8 +102,8 @@ var SCHEDULES = {
 var params = new URLSearchParams(location.search);
 var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
 if (!SCHEDULES[scheduleType]) scheduleType = "STANDARD";
-var theme = (params.get("theme") || "light").toLowerCase();
-document.documentElement.setAttribute("data-theme", theme === "dark" ? "dark" : "light");
+var theme = (params.get("theme") || "dark").toLowerCase();
+document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
 
 function toMin(h){ var p=h.split(":"); return parseInt(p[0],10)*60+parseInt(p[1],10); }
 
