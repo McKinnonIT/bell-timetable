@@ -16,7 +16,6 @@
     --accent: #6a93ff;
     --accent-soft: rgba(106,147,255,0.24);
     --accent-line: rgba(106,147,255,0.65);
-    --cur-bg: rgba(106,147,255,0.28);
     --stripe-a: rgba(106,147,255,0.55);
     --stripe-b: rgba(106,147,255,0.24);
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -32,7 +31,6 @@
     --accent: #2d3fbf;
     --accent-soft: rgba(45,63,191,0.14);
     --accent-line: rgba(45,63,191,0.55);
-    --cur-bg: rgba(45,63,191,0.22);
     --stripe-a: rgba(45,63,191,0.52);
     --stripe-b: rgba(45,63,191,0.26);
   }
@@ -84,8 +82,7 @@
   }
   .cell .ctime { font-size: clamp(13px, 1.6vw, 30px); color: var(--muted); font-variant-numeric: tabular-nums; }
   .cell.past .cname, .cell.past .ctime { color: var(--text); }
-  /* current period: highlighted square with a left-to-right "elapsed" fill */
-  .cell.current { background: var(--cur-bg); }
+  /* current period: only the elapsed portion fills, no base tint */
   .cell.current .cname, .cell.current .ctime { color: var(--text); }
   .cell .cname, .cell .ctime { position: relative; z-index: 1; }
   /* progression fill: diagonal stripes running bottom-left to top-right */
