@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Bell — Ring</title>
+<style>
+  :root {
+    --card: #2b2b2b;
+    --track: #1f1f1f;
+    --text: #f3f5f8;
+    --muted: #b6b6b6;
+    --class: #82a8ff;
+    --ending: #ffd54f;
+    --break: #a5d6a7;
+    --off: #6e6e6e;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --card: #ffffff;
+    --track: #e4e8ef;
+    --text: #141a24;
+    --muted: #4d5563;
+    --class: #2d3fbf;
+    --ending: #b7791f;
+    --break: #2e7d32;
+    --off: #9aa1ad;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  /* Sized off the widget's height: the widget is short and wide. */
+  body {
+    background: var(--card);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    align-items: center;
+    gap: 9vh;
+    padding: 0 9vh;
+    overflow: hidden;
+  }
+  .ring { position: relative; height: 82vh; aspect-ratio: 1; flex-shrink: 0; }
+  .ring svg { width: 100%; height: 100%; display: block; }
+  .ring .bg { stroke: var(--track); }
+  .ring .fg { stroke: var(--ring, var(--class)); transition: stroke-dasharray .6s; }
+  .ring .mid {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .mins { font-size: 28vh; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 9.5vh; color: var(--muted); }
+  .text { display: flex; flex-direction: column; gap: 6vh; min-width: 0; }
+  .period { font-size: 36vh; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .next { font-size: 13vh; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+  <div class="ring" id="ring">
+    <svg viewBox="0 0 170 170" aria-hidden="true">
+      <circle class="bg" cx="85" cy="85" r="72" fill="none" stroke-width="16"></circle>
+      <circle class="fg" id="arc" cx="85" cy="85" r="72" fill="none" stroke-width="16"
+              stroke-linecap="round" transform="rotate(-90 85 85)"></circle>
+    </svg>
+    <div class="mid"><span class="mins" id="mins">–</span><span class="unit" id="unit"></span></div>
+  </div>
+  <div class="text">
+    <div class="period" id="period">—</div>
+    <div class="next" id="next"></div>
+  </div>
+
+<script>
+/* Schedules kept identical to the Zabbix "School Bell Times" template and index.html. */
+var SCHEDULES = {
+  STANDARD: [
+    { name: "Period 1", start: "08:50", end: "09:40" },
+    { name: "Period 2", start: "09:40", end: "10:30" },
+    { name: "Recess",   start: "10:30", end: "10:55" },
+    { name: "Period 3", start: "10:55", end: "11:45" },
+    { name: "Period 4", start: "11:45", end: "12:35" },
+    { name: "Lunch",    start: "12:35", end: "13:25" },
+    { name: "Period 5", start: "13:25", end: "14:15" },
+    { name: "Period 6", start: "14:15", end: "15:05" }
+  ],
+  EARLY_FINISH: [
+    { name: "Period 1", start: "08:50", end: "09:35" },
+    { name: "Period 2", start: "09:35", end: "10:20" },
+    { name: "Recess",   start: "10:20", end: "10:45" },
+    { name: "Period 3", start: "10:45", end: "11:30" },
+    { name: "Period 4", start: "11:30", end: "12:15" },
+    { name: "Lunch",    start: "12:15", end: "13:05" },
+    { name: "Period 5", start: "13:05", end: "13:48" },
+    { name: "Period 6", start: "13:48", end: "14:30" }
+  ]
+};
+var BREAKS = { "Recess": 1, "Lunch": 1 };
+var ENDING_MIN = 5;              // last N minutes turn amber
+var CIRC = 2 * Math.PI * 72;
+
+var params = new URLSearchParams(location.search);
+var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
+if (!SCHEDULES[scheduleType]) scheduleType = "STANDARD";
+var theme = (params.get("theme") || "dark").toLowerCase();
+document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+
+function toMin(h) { var p = h.split(":"); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+
+function show(o) {
+  document.getElementById("period").textContent = o.period;
+  document.getElementById("next").textContent = o.next || "";
+  document.getElementById("mins").textContent = o.mins;
+  document.getElementById("unit").textContent = o.unit || "";
+  document.getElementById("ring").style.setProperty("--ring", "var(--" + o.state + ")");
+  document.getElementById("arc").setAttribute("stroke-dasharray", (CIRC * o.remainFrac).toFixed(1) + " " + CIRC.toFixed(1));
+}
+
+function render() {
+  var now = new Date();
+  var dow = now.getDay();
+  var nowMin = now.getHours() * 60 + now.getMinutes();
+  var periods = SCHEDULES[scheduleType];
+
+  if (dow < 1 || dow > 5) {
+    show({ period: "Weekend", next: "No classes today", mins: "–", state: "off", remainFrac: 0 });
+    return;
+  }
+
+  var cur = -1;
+  for (var i = 0; i < periods.length; i++) {
+    if (nowMin >= toMin(periods[i].start) && nowMin < toMin(periods[i].end)) { cur = i; break; }
+  }
+
+  if (cur === -1) {
+    if (nowMin < toMin(periods[0].start)) {
+      show({ period: "Before school", next: periods[0].name + " starts " + periods[0].start, mins: "–", state: "off", remainFrac: 1 });
+    } else {
+      show({ period: "School day finished", next: "", mins: "–", state: "off", remainFrac: 0 });
+    }
+    return;
+  }
+
+  var c = periods[cur];
+  var s = toMin(c.start), e = toMin(c.end);
+  var left = e - nowMin;
+  var nxt = periods[cur + 1];
+  show({
+    period: c.name,
+    next: nxt ? "Next: " + nxt.name + " at " + nxt.start : "Last period, ends " + c.end,
+    mins: String(left),
+    unit: "min left",
+    state: BREAKS[c.name] ? "break" : (left <= ENDING_MIN ? "ending" : "class"),
+    remainFrac: left / (e - s)
+  });
+}
+
+render();
+setInterval(render, 15000);
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ There are two views:
 | Page | URL | What it shows |
 |------|-----|---------------|
 | **Now** (active) | <https://mckinnonit.github.io/bell-timetable/> | Just the current period and time remaining, with a single striped progress bar. Glanceable, no whole-day view (deliberately — the full day encourages clock-watching). |
+| **Ring** | <https://mckinnonit.github.io/bell-timetable/ring.html> | Compact version of *Now*: minutes left inside a ring that empties as the period runs down, plus the next period's start. Blue in class, amber in the last 5 min, green at recess/lunch. |
 | **Full day** | <https://mckinnonit.github.io/bell-timetable/timetable.html> | The whole day as a horizontal timeline strip: completed periods filled with diagonal stripes, the current one filling left-to-right, upcoming ones empty. |
 
 The full-day strip is also tagged in git as `fullday-v1`.
