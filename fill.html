@@ -37,7 +37,9 @@
     -webkit-font-smoothing: antialiased;
     overflow: hidden;
   }
-  .fill, .edge { position: absolute; top: 0; bottom: 0; left: 0; transition: width .6s, left .6s; }
+  /* Tint = time LEFT, anchored right: it shrinks toward the right edge as the period runs. */
+  .fill, .edge { position: absolute; top: 0; bottom: 0; transition: width .6s, right .6s; }
+  .fill { right: 0; }
   .fill { background: rgba(var(--tint, var(--class)), 0.22); }
   .edge { width: 4px; background: rgba(var(--tint, var(--class)), 0.95); }
   .content {
@@ -62,7 +64,7 @@
 </head>
 <body>
   <div class="fill" id="fill" style="width:0%"></div>
-  <div class="edge" id="edge" style="left:-4px"></div>
+  <div class="edge" id="edge" style="right:-4px"></div>
   <div class="content">
     <div class="count"><span class="mins" id="mins">–</span><span class="unit" id="unit"></span></div>
     <div class="text">
@@ -115,9 +117,9 @@ function show(o) {
   document.getElementById("unit").textContent = o.unit || "";
   document.body.style.setProperty("--tint", "var(--" + o.state + ")");
   document.body.className = o.state === "ending" ? "ending" : "";
-  var pct = Math.max(0, Math.min(100, o.pct));
-  document.getElementById("fill").style.width = pct + "%";
-  document.getElementById("edge").style.left = pct ? "calc(" + pct + "% - 4px)" : "-4px";
+  var left = Math.max(0, Math.min(100, o.leftPct || 0));
+  document.getElementById("fill").style.width = left + "%";
+  document.getElementById("edge").style.right = left ? "calc(" + left + "% - 4px)" : "-4px";
 }
 
 function render() {
@@ -157,7 +159,7 @@ function render() {
     mins: String(left),
     unit: "min",
     state: BREAKS[c.name] ? "break" : (left <= ENDING_MIN ? "ending" : "class"),
-    pct: Math.round(((nowMin - s) / (e - s)) * 100)
+    leftPct: Math.round((left / (e - s)) * 100)
   });
 }
 
