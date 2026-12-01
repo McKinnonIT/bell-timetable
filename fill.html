@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Bell — Fill</title>
+<style>
+  :root {
+    --card: #2b2b2b;
+    --text: #f3f5f8;
+    --muted: #d0d0d0;
+    --class: 130,168,255;
+    --ending: 255,213,79;
+    --break: 165,214,167;
+    --off: 110,110,110;
+    --ending-text: #ffd54f;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  :root[data-theme="light"] {
+    --card: #ffffff;
+    --text: #141a24;
+    --muted: #4d5563;
+    --class: 45,63,191;
+    --ending: 183,121,31;
+    --break: 46,125,50;
+    --off: 154,161,173;
+    --ending-text: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  /* Sized off the widget's height: the widget is short and wide. */
+  body {
+    position: relative;
+    background: var(--card);
+    color: var(--text);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  .fill, .edge { position: absolute; top: 0; bottom: 0; left: 0; transition: width .6s, left .6s; }
+  .fill { background: rgba(var(--tint, var(--class)), 0.22); }
+  .edge { width: 4px; background: rgba(var(--tint, var(--class)), 0.95); }
+  .content {
+    position: absolute; inset: 0;
+    display: flex; align-items: center;
+    gap: 19vh; padding: 0 21vh;
+  }
+  .count { display: flex; align-items: baseline; gap: 6vh; flex-shrink: 0; }
+  .mins { font-size: 71vh; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  body.ending .mins { color: var(--ending-text); }
+  .unit { font-size: 16vh; font-weight: 600; color: var(--muted); }
+  .text { display: flex; flex-direction: column; gap: 5vh; min-width: 0; }
+  .period { font-size: 25vh; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 12.5vh; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub.short { display: none; }
+  /* Narrow tile (about half width or less): shorter second line. */
+  @media (max-aspect-ratio: 4/1) {
+    .sub.long { display: none; }
+    .sub.short { display: block; }
+  }
+</style>
+</head>
+<body>
+  <div class="fill" id="fill" style="width:0%"></div>
+  <div class="edge" id="edge" style="left:-4px"></div>
+  <div class="content">
+    <div class="count"><span class="mins" id="mins">–</span><span class="unit" id="unit"></span></div>
+    <div class="text">
+      <div class="period" id="period">—</div>
+      <div class="sub long" id="sub"></div>
+      <div class="sub short" id="subShort"></div>
+    </div>
+  </div>
+
+<script>
+/* Schedules kept identical to the Zabbix "School Bell Times" template and index.html. */
+var SCHEDULES = {
+  STANDARD: [
+    { name: "Period 1", start: "08:50", end: "09:40" },
+    { name: "Period 2", start: "09:40", end: "10:30" },
+    { name: "Recess",   start: "10:30", end: "10:55" },
+    { name: "Period 3", start: "10:55", end: "11:45" },
+    { name: "Period 4", start: "11:45", end: "12:35" },
+    { name: "Lunch",    start: "12:35", end: "13:25" },
+    { name: "Period 5", start: "13:25", end: "14:15" },
+    { name: "Period 6", start: "14:15", end: "15:05" }
+  ],
+  EARLY_FINISH: [
+    { name: "Period 1", start: "08:50", end: "09:35" },
+    { name: "Period 2", start: "09:35", end: "10:20" },
+    { name: "Recess",   start: "10:20", end: "10:45" },
+    { name: "Period 3", start: "10:45", end: "11:30" },
+    { name: "Period 4", start: "11:30", end: "12:15" },
+    { name: "Lunch",    start: "12:15", end: "13:05" },
+    { name: "Period 5", start: "13:05", end: "13:48" },
+    { name: "Period 6", start: "13:48", end: "14:30" }
+  ]
+};
+var BREAKS = { "Recess": 1, "Lunch": 1 };
+var ENDING_MIN = 5;              // last N minutes turn amber
+
+var params = new URLSearchParams(location.search);
+var scheduleType = (params.get("schedule") || "STANDARD").toUpperCase();
+if (!SCHEDULES[scheduleType]) scheduleType = "STANDARD";
+var theme = (params.get("theme") || "dark").toLowerCase();
+document.documentElement.setAttribute("data-theme", theme === "light" ? "light" : "dark");
+
+function toMin(h) { var p = h.split(":"); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); }
+
+function show(o) {
+  document.getElementById("period").textContent = o.period;
+  document.getElementById("sub").textContent = o.sub || "";
+  document.getElementById("subShort").textContent = o.subShort || o.sub || "";
+  document.getElementById("mins").textContent = o.mins;
+  document.getElementById("unit").textContent = o.unit || "";
+  document.body.style.setProperty("--tint", "var(--" + o.state + ")");
+  document.body.className = o.state === "ending" ? "ending" : "";
+  var pct = Math.max(0, Math.min(100, o.pct));
+  document.getElementById("fill").style.width = pct + "%";
+  document.getElementById("edge").style.left = pct ? "calc(" + pct + "% - 4px)" : "-4px";
+}
+
+function render() {
+  var now = new Date();
+  var dow = now.getDay();
+  var nowMin = now.getHours() * 60 + now.getMinutes();
+  var periods = SCHEDULES[scheduleType];
+
+  if (dow < 1 || dow > 5) {
+    show({ period: "Weekend", sub: "No classes today", mins: "–", state: "off", pct: 0 });
+    return;
+  }
+
+  var cur = -1;
+  for (var i = 0; i < periods.length; i++) {
+    if (nowMin >= toMin(periods[i].start) && nowMin < toMin(periods[i].end)) { cur = i; break; }
+  }
+
+  if (cur === -1) {
+    if (nowMin < toMin(periods[0].start)) {
+      show({ period: "Before school", sub: periods[0].name + " starts " + periods[0].start,
+             subShort: "Starts " + periods[0].start, mins: "–", state: "off", pct: 0 });
+    } else {
+      show({ period: "School day finished", sub: "", mins: "–", state: "off", pct: 0 });
+    }
+    return;
+  }
+
+  var c = periods[cur];
+  var s = toMin(c.start), e = toMin(c.end);
+  var left = e - nowMin;
+  var nxt = periods[cur + 1];
+  show({
+    period: c.name,
+    sub: nxt ? "Next: " + nxt.name + " at " + nxt.start : "Last period, ends " + c.end,
+    subShort: "ends " + c.end,
+    mins: String(left),
+    unit: "min",
+    state: BREAKS[c.name] ? "break" : (left <= ENDING_MIN ? "ending" : "class"),
+    pct: Math.round(((nowMin - s) / (e - s)) * 100)
+  });
+}
+
+render();
+setInterval(render, 15000);
+</script>
+</body>
+</html>
